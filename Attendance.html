@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Attendance calculator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap">
+<style>
+:root{
+  --paper:#F4F7FB; --card:#FFFFFF; --ink:#16233F; --soft:#5B6883; --line:#D5DCE9;
+  --go:#1B8A57;
+  --warn:#B86E00;
+  --leave:#CF3A47; --leave-bg:#FBE3E5;
+  --hol:#8A6A00; --hol-bg:#FFEFB0;
+  --off:#6B7690; --off-bg:#E3E8F1;
+  --accent:#2A55D6;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0F1522; --card:#171F30; --ink:#E8EDF7; --soft:#93A0BA; --line:#2A3550;
+    --go:#4CC98A; --warn:#F2B24C;
+    --leave:#FF7A85; --leave-bg:#3A1A20;
+    --hol:#F2C94C; --hol-bg:#3A3210;
+    --off:#93A0BA; --off-bg:#222B40;
+    --accent:#7EA0FF;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#0F1522; --card:#171F30; --ink:#E8EDF7; --soft:#93A0BA; --line:#2A3550;
+  --go:#4CC98A; --warn:#F2B24C;
+  --leave:#FF7A85; --leave-bg:#3A1A20;
+  --hol:#F2C94C; --hol-bg:#3A3210;
+  --off:#93A0BA; --off-bg:#222B40;
+  --accent:#7EA0FF;
+}
+:root[data-theme="light"]{color-scheme:light}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 70px);-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--paper);color:var(--ink);
+  font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:16px;line-height:1.45;
+}
+button,input,textarea{font-family:inherit}
+[hidden]{display:none !important}
+
+main{position:relative;max-width:480px;margin:0 auto;padding:18px 20px 48px 32px}
+main::before{content:"";position:absolute;left:10px;top:0;bottom:0;width:1px;background:var(--leave);opacity:.35}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:28px;line-height:1.05;font-weight:800;letter-spacing:-.025em;margin:0}
+h2{font-size:22px;line-height:1.1;font-weight:750;letter-spacing:-.02em;margin:0 0 6px}
+h3{font-size:16px;font-weight:700;margin:26px 0 2px}
+
+/* Layout: phone = one stacked column; wider screens = columns */
+.cols{display:flex;flex-direction:column}
+.c-left,.c-mid,.c-right{display:contents}
+#v-setup{order:1}
+#v-calendar{order:2}
+#v-result{order:3}
+#v-backup{order:4}
+#v-calendar,#v-result,#v-backup{margin-top:36px;padding-top:26px;border-top:2px solid var(--ink)}
+.lede{color:var(--soft);font-size:14px;margin:0 0 8px}
+.mode{min-height:40px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font-size:13px;font-weight:600;cursor:pointer}
+
+/* Live summary */
+.live{
+  position:sticky;top:env(safe-area-inset-top,0px);z-index:5;
+  display:flex;align-items:baseline;gap:10px;width:100%;margin:14px 0 28px;padding:10px 14px;
+  background:var(--card);color:var(--ink);border:1px solid var(--line);border-left:5px solid var(--soft);
+  border-radius:10px;font-size:14px;text-align:left;cursor:pointer;
+}
+.live b{font-size:20px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.live .lv-t{margin-left:auto;color:var(--soft);white-space:nowrap}
+.live.ok{border-left-color:var(--go)}
+.live.close{border-left-color:var(--warn)}
+.live.low{border-left-color:var(--leave)}
+
+/* Setup */
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
+.row label{font-weight:550}
+.row .sub{display:block;font-size:13px;font-weight:400;color:var(--soft)}
+.field{display:flex;align-items:baseline;gap:6px;flex-shrink:0}
+input[type=number],input[type=date]{
+  font-size:18px;font-weight:600;color:var(--ink);background:transparent;
+  border:0;border-bottom:2px solid var(--ink);border-radius:0;
+  padding:4px 2px;width:76px;text-align:right;min-height:36px;
+  font-variant-numeric:tabular-nums;
+}
+input[type=date]{width:auto;text-align:left;font-size:16px}
+input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.msg{min-height:1.4em;margin:10px 0 0;font-size:14px;color:var(--leave)}
+.msg.okmsg{color:var(--go)}
+.ghost{display:block;margin:8px 0 0;padding:10px 0;border:0;background:none;color:var(--soft);font-size:14px;text-decoration:underline;cursor:pointer}
+.ghost:focus-visible,.mode:focus-visible,.live:focus-visible,.nav:focus-visible,.brush:focus-visible,.pill:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Calendar */
+.monthbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 14px}
+.mname{font-size:20px;font-weight:700;text-align:center;letter-spacing:-.01em}
+.nav{width:44px;height:44px;flex-shrink:0;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--ink);font-size:22px;line-height:1;cursor:pointer}
+.nav:disabled{opacity:.3;cursor:default}
+.brushes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.brush{
+  display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 2px 8px;
+  border:1.5px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);
+  font-size:13px;font-weight:550;cursor:pointer;
+}
+.brush[aria-pressed="true"]{border-color:var(--ink);background:var(--card)}
+.sw{width:24px;height:24px;border-radius:5px;display:grid;place-items:center;font-size:13px;font-weight:700;line-height:1}
+.tools{display:flex;gap:8px;margin:12px 0 0}
+.pill{min-height:40px;padding:8px 16px;border:1.5px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
+.pill[aria-pressed="true"]{border-color:var(--ink);background:var(--card)}
+.pill:disabled{opacity:.4;cursor:default}
+.hint{font-size:13px;color:var(--soft);margin:10px 0 12px;min-height:2.6em}
+.dow,.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.dow span{text-align:center;font-size:12px;color:var(--soft);padding:2px 0 4px}
+.day{
+  aspect-ratio:1/1.08;border:0;border-radius:6px;padding:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-size:15px;cursor:pointer;
+}
+.day .n{font-weight:600;line-height:1}
+.day .m{font-size:12px;font-weight:700;line-height:1;height:12px}
+.st-go{background:var(--card);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}
+.st-go .m{color:var(--go)}
+.sw.st-go{color:var(--go)}
+.day.plan.st-go{box-shadow:none;border:1.5px dashed var(--soft);color:var(--soft)}
+.day.plan.st-go .m{color:var(--soft)}
+.st-leave{background:var(--leave-bg);color:var(--leave)}
+.st-holiday{background:var(--hol-bg);color:var(--hol)}
+.st-off{background:repeating-linear-gradient(135deg,var(--off-bg) 0 5px,transparent 5px 10px);color:var(--off);box-shadow:inset 0 0 0 1px var(--line)}
+.day.out{opacity:.28;cursor:default}
+.day.today{outline:2px solid var(--accent);outline-offset:-2px}
+.day.rstart{outline:3px dashed var(--accent);outline-offset:1px}
+.day:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Result */
+.big{font-size:80px;line-height:.95;font-weight:800;letter-spacing:-.04em;margin:8px 0 8px;font-variant-numeric:tabular-nums}
+.big small{font-size:34px;font-weight:600;letter-spacing:0;margin-left:2px}
+.big.ok{color:var(--go)} .big.close{color:var(--warn)} .big.low{color:var(--leave)}
+.verdict{font-size:18px;line-height:1.35;margin:0 0 20px}
+.bar{position:relative;height:14px;background:var(--off-bg);border-radius:7px}
+.bar .fill{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--go);transition:width .3s}
+.bar.close .fill{background:var(--warn)}
+.bar.low .fill{background:var(--leave)}
+.bar .goal{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink)}
+.barcap{position:relative;height:22px;margin-top:8px;font-size:12px;color:var(--soft)}
+.barcap span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.stats{margin:18px 0 0;border-top:1px solid var(--line)}
+.stats div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.stats dt{color:var(--soft)}
+.stats dt small{display:block;font-size:12px}
+.stats dd{margin:0;font-weight:650;text-align:right;font-variant-numeric:tabular-nums}
+.months{list-style:none;margin:8px 0 0;padding:0}
+.mrow{display:grid;grid-template-columns:52px 1fr 78px;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.ml{font-weight:550;font-size:14px}
+.mb{position:relative;height:10px;background:var(--off-bg);border-radius:5px}
+.mf{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--go)}
+.mf.low{background:var(--leave)}
+.mg{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.mv{text-align:right;font-weight:650;font-size:14px;line-height:1.15;font-variant-numeric:tabular-nums}
+.mv small{display:block;font-weight:400;color:var(--soft);font-size:11px}
+
+/* Backup */
+summary{cursor:pointer;font-size:22px;font-weight:750;letter-spacing:-.02em;padding:2px 0}
+textarea{
+  display:block;width:100%;min-height:96px;margin:12px 0 0;padding:10px;
+  border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.4;
+}
+.bkrow{display:flex;gap:8px;margin-top:10px}
+
+/* Landscape: tablets and phones on their side */
+@media (min-width:640px){
+  main{max-width:none}
+  .live{position:static;margin:14px 0 26px}
+  .cols{display:grid;grid-template-columns:300px minmax(0,1fr);align-items:stretch}
+  .c-left,.c-mid,.c-right{display:block}
+  .c-left{padding-right:28px}
+  .c-mid{padding-left:28px;border-left:1px solid var(--line)}
+  .c-right{grid-column:1 / -1;margin-top:26px;padding-top:24px;border-top:2px solid var(--ink)}
+  #v-setup,#v-calendar,#v-result{margin:0;padding:0;border:0}
+  #v-backup{margin:24px 0 0;padding:18px 0 0;border-top:1px solid var(--line)}
+  #v-result{max-width:640px}
+  .day{aspect-ratio:auto;height:clamp(46px,calc((100vh - 470px)/6),92px)}
+  .brush{flex-direction:row;justify-content:center;gap:8px;padding:8px 4px}
+}
+/* Laptop and desktop: Setup | Calendar | Result across the full width */
+@media (min-width:1000px){
+  main{
+    --cols:minmax(300px,22%) minmax(0,1fr) minmax(340px,27%);
+    max-width:1680px;display:grid;grid-template-columns:var(--cols);align-items:center;
+    padding:22px 36px 48px 48px;
+  }
+  main::before{left:18px}
+  .top{display:contents}
+  .top h1{grid-column:1;grid-row:1}
+  .top .mode{grid-column:3;grid-row:1;justify-self:end}
+  .live{grid-column:2;grid-row:1;margin:0 0 0 29px}
+  .cols{grid-column:1 / -1;grid-row:2;grid-template-columns:var(--cols);margin-top:26px}
+  .c-left{padding-right:28px}
+  .c-mid{padding:0 28px}
+  .c-right{grid-column:auto;margin-top:0;padding:0 0 0 28px;border-top:0;border-left:1px solid var(--line)}
+  #v-result{max-width:none}
+  .big{font-size:92px}
+  .day{font-size:17px}
+  .day .n{font-size:18px}
+}
+@media (prefers-reduced-motion: reduce){.bar .fill{transition:none}}
+@media (max-width:360px){.big{font-size:66px}.row{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<main>
+
+  <header class="top">
+    <h1>Attendance</h1>
+    <button class="mode" id="theme" type="button">Dark mode</button>
+  </header>
+
+  <button class="live" id="live" type="button" aria-label="Jump to the result"></button>
+
+  <div class="cols">
+  <div class="c-left">
+
+  <section id="v-setup">
+    <h2>Setup</h2>
+    <p class="lede">Set your target and the dates your calendar covers.</p>
+
+    <div class="row">
+      <label for="target">Target attendance</label>
+      <span class="field"><input id="target" type="number" inputmode="numeric" min="1" max="100" step="1"><span>%</span></span>
+    </div>
+    <div class="row">
+      <label for="from">Calendar starts<span class="sub">The first school day to count</span></label>
+      <input id="from" type="date">
+    </div>
+    <div class="row">
+      <label for="until">Calendar ends<span class="sub">Your last school day</span></label>
+      <input id="until" type="date">
+    </div>
+    <div class="row">
+      <label for="adjH">Adjust school days<span class="sub">Days school was open outside the calendar, or a fix. Can be negative.</span></label>
+      <span class="field"><input id="adjH" type="number" step="1"></span>
+    </div>
+    <div class="row">
+      <label for="adjA">Adjust days attended<span class="sub">Same idea, for days you attended.</span></label>
+      <span class="field"><input id="adjA" type="number" step="1"></span>
+    </div>
+
+    <p class="msg" id="setupmsg" role="status"></p>
+    <button class="ghost" id="clear" type="button">Clear calendar marks</button>
+  </section>
+
+  <section id="v-backup">
+    <details id="backup">
+      <summary>Backup</summary>
+      <p class="lede">Copy your data to keep it safe, or paste a saved backup to restore it.</p>
+      <textarea id="bk" spellcheck="false" aria-label="Backup text"></textarea>
+      <div class="bkrow">
+        <button class="pill" id="bkcopy" type="button">Copy backup</button>
+        <button class="pill" id="bkimp" type="button">Import from box</button>
+      </div>
+      <p class="msg" id="bkmsg" role="status"></p>
+    </details>
+  </section>
+
+  </div>
+  <div class="c-mid">
+
+  <section id="v-calendar">
+    <h2>Calendar</h2>
+    <div class="monthbar">
+      <button class="nav" id="prev" type="button" aria-label="Previous month">&#8249;</button>
+      <div class="mname" id="monthname" aria-live="polite"></div>
+      <button class="nav" id="next" type="button" aria-label="Next month">&#8250;</button>
+    </div>
+
+    <div class="brushes" role="group" aria-label="Mark days as">
+      <button class="brush" type="button" data-b="go" aria-pressed="false"><span class="sw st-go">&#10003;</span>Present</button>
+      <button class="brush" type="button" data-b="leave" aria-pressed="true"><span class="sw st-leave">L</span>Leave</button>
+      <button class="brush" type="button" data-b="holiday" aria-pressed="false"><span class="sw st-holiday">H</span>Holiday</button>
+      <button class="brush" type="button" data-b="off" aria-pressed="false"><span class="sw st-off">&ndash;</span>No school</button>
+    </div>
+
+    <div class="tools">
+      <button class="pill" id="range" type="button" aria-pressed="false">Range</button>
+      <button class="pill" id="undo" type="button" disabled>Undo</button>
+    </div>
+    <p class="hint" id="hint"></p>
+
+    <div class="dow" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+    <div class="grid" id="grid"></div>
+    <p class="msg" id="calmsg" role="status"></p>
+  </section>
+
+  </div>
+  <div class="c-right">
+
+  <section id="v-result">
+    <h2>Result</h2>
+    <div id="resultbody"></div>
+  </section>
+
+  </div>
+  </div>
+
+</main>
+
+<script>
+(function(){
+  'use strict';
+  var KEY = 'attendance-calculator-v2';
+  var $ = function(s){ return document.querySelector(s); };
+  var pad = function(n){ return String(n).padStart(2,'0'); };
+  var iso = function(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+  var parse = function(s){ var p=s.split('-').map(Number); return new Date(p[0],p[1]-1,p[2]); };
+  var pl = function(n,w){ return n+' '+w+(n===1?'':'s'); };
+
+  var today = new Date();
+  var todayISO = iso(today);
+  var STATUSES = ['go','leave','holiday','off'];
+  var LABEL = {go:'Present', leave:'Leave', holiday:'Holiday', off:'No school'};
+  var MARK  = {go:'\u2713', leave:'L', holiday:'H', off:'\u2013'};
+  var STATUS_TEXT = {ok:'On track', close:'Close to the limit', low:'Below target'};
+
+  /* ---------- state ---------- */
+  var acadYear = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear()-1;
+  var state = { target:75, adjH:0, adjA:0, from:acadYear+'-04-01', until:(acadYear+1)+'-02-28', marks:{}, theme:null };
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved && typeof saved === 'object'){
+      Object.keys(state).forEach(function(k){ if (saved[k] !== undefined) state[k] = saved[k]; });
+    }
+  } catch(e) {}
+  if (!state.marks || typeof state.marks !== 'object') state.marks = {};
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }
+
+  function statusOf(d){
+    return state.marks[iso(d)] || (d.getDay() === 0 ? 'off' : 'go');
+  }
+  function defaultOf(k){ return parse(k).getDay() === 0 ? 'off' : 'go'; }
+
+  /* ---------- theme ---------- */
+  function isDark(){
+    if (state.theme) return state.theme === 'dark';
+    return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  function applyTheme(){
+    if (state.theme) document.documentElement.setAttribute('data-theme', state.theme);
+    else document.documentElement.removeAttribute('data-theme');
+    $('#theme').textContent = isDark() ? 'Light mode' : 'Dark mode';
+  }
+  $('#theme').addEventListener('click', function(){
+    state.theme = isDark() ? 'light' : 'dark';
+    save(); applyTheme();
+  });
+
+  /* ---------- checks and maths ---------- */
+  function datesOk(){ return !!state.from && !!state.until && state.from <= state.until; }
+
+  function compute(){
+    var adjH=+state.adjH, adjA=+state.adjA, t=+state.target;
+    var pp=0, pLeave=0, fg=0, fl=0, n=0;
+    var d=parse(state.from), end=parse(state.until);
+    while (d<=end && n<1500){
+      var s=statusOf(d), actual = iso(d) <= todayISO;
+      if (s==='go'){ if (actual) pp++; else fg++; }
+      else if (s==='leave'){ if (actual) pLeave++; else fl++; }
+      d.setDate(d.getDate()+1); n++;
+    }
+    var H = adjH+pp+pLeave, A = adjA+pp;
+    var U = fg+fl, den = H+U;
+    var proj = den>0 ? (A+fg)/den*100 : null;
+    var need = Math.ceil(t/100*den - 1e-9);
+    var reachable = need <= A+U;
+    return {
+      t:t, H:H, A:A, U:U, fg:fg, fl:fl, den:den, proj:proj, reachable:reachable,
+      canSkip: reachable ? Math.min(U, A+U-need) : 0,
+      mustAttend: reachable ? Math.max(0, need-A) : null,
+      skipAll: den>0 ? A/den*100 : null,
+      best: den>0 ? (A+U)/den*100 : null
+    };
+  }
+
+  function problem(){
+    var t=+state.target, ah=+state.adjH, aa=+state.adjA;
+    if (!(t>=1 && t<=100)) return 'Target must be between 1 and 100.';
+    if (!state.from || !state.until) return 'Pick both calendar dates.';
+    if (state.from > state.until) return 'The calendar must end after it starts.';
+    if (!Number.isInteger(ah) || !Number.isInteger(aa)) return 'Adjustments must be whole numbers.';
+    var r = compute();
+    if (r.H < 0 || r.A < 0) return 'Your adjustment makes a day count negative.';
+    if (r.A > r.H) return 'Days attended can\u2019t be more than school days so far.';
+    return '';
+  }
+
+  function analyse(){
+    var p = problem();
+    if (p) return { p:p };
+    var r = compute(), status, verdict;
+    if (r.proj === null){
+      return { r:r, status:'', verdict:'Add some school days or keep some days in the calendar to see a result.' };
+    }
+    var meets = r.proj >= r.t - 1e-9;
+    if (r.U === 0){
+      status = meets ? 'ok' : 'low';
+      verdict = 'No school days are left in the calendar. You finished at '+r.proj.toFixed(1)+'%'+(meets?', above':', below')+' your '+r.t+'% target.';
+    } else if (meets){
+      var spare = r.canSkip - r.fl;
+      if (spare <= 0){ status='close'; verdict='Right on your '+r.t+'% target. Any extra leave takes you below it.'; }
+      else if (spare <= 2){ status='close'; verdict='Above your '+r.t+'% target, but close. You can take '+pl(spare,'more leave day')+' beyond your plan.'; }
+      else { status='ok'; verdict='Above your '+r.t+'% target. You can take '+pl(spare,'more leave day')+' beyond your plan.'; }
+    } else if (r.reachable){
+      status = 'low';
+      verdict = 'Below your '+r.t+'% target. Change '+pl(r.fl-r.canSkip,'planned leave day')+' to present to reach it.';
+    } else {
+      status = 'low';
+      verdict = r.t+'% is out of reach. Even attending every remaining day you would finish at '+r.best.toFixed(1)+'%.';
+    }
+    return { r:r, status:status, verdict:verdict };
+  }
+
+  function monthRows(){
+    var rows = [], f=parse(state.from), u=parse(state.until);
+    var y=f.getFullYear(), m=f.getMonth();
+    var endKey = Math.min(u.getFullYear()*12+u.getMonth(), today.getFullYear()*12+today.getMonth());
+    var guard = 0;
+    while (y*12+m <= endKey && guard++ < 200){
+      var pr=0, open=0, last=new Date(y,m+1,0).getDate();
+      for (var day=1; day<=last; day++){
+        var d=new Date(y,m,day), k=iso(d);
+        if (k<state.from || k>state.until || k>todayISO) continue;
+        var s=statusOf(d);
+        if (s==='go'){ pr++; open++; } else if (s==='leave'){ open++; }
+      }
+      if (open>0) rows.push({
+        label:new Date(y,m,1).toLocaleDateString('en-IN',{month:'short',year:'2-digit'}),
+        pr:pr, open:open, pct:pr/open*100,
+        current:(y===today.getFullYear() && m===today.getMonth())
+      });
+      m++; if (m>11){ m=0; y++; }
+    }
+    return rows;
+  }
+
+  /* ---------- rendering: live pill and result ---------- */
+  function renderLive(){
+    var a = analyse(), el = $('#live');
+    if (a.p){ el.className='live'; el.innerHTML='<span>Check the setup</span>'; return; }
+    if (a.r.proj === null){ el.className='live'; el.innerHTML='<span>Add days to see a result</span>'; return; }
+    el.className = 'live '+a.status;
+    el.innerHTML = '<b>'+a.r.proj.toFixed(1)+'%</b><span>'+STATUS_TEXT[a.status]+'</span><span class="lv-t">Target '+a.r.t+'%</span>';
+  }
+  $('#live').addEventListener('click', function(){
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('#v-result').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block:'start' });
+  });
+
+  function renderResult(){
+    var box = $('#resultbody'), a = analyse();
+    if (a.p){ box.innerHTML = '<p class="verdict">'+a.p+'</p>'; return; }
+    var r = a.r;
+    if (r.proj === null){ box.innerHTML = '<p class="verdict">'+a.verdict+'</p>'; return; }
+    var w = Math.min(100, r.proj), pos = Math.min(Math.max(r.t,10),90);
+    var soFar = r.A+' of '+r.H+' days'+(r.H>0 ? ' ('+(r.A/r.H*100).toFixed(1)+'%)' : '');
+    var html =
+      '<div class="big '+a.status+'">'+r.proj.toFixed(1)+'<small>%</small></div>'+
+      '<p class="verdict">'+a.verdict+'</p>'+
+      '<div class="bar '+a.status+'" role="img" aria-label="Projected attendance against target"><div class="fill" style="width:'+w+'%"></div><div class="goal" style="left:calc('+r.t+'% - 1px)"></div></div>'+
+      '<div class="barcap"><span style="left:'+pos+'%">Target '+r.t+'%</span></div>'+
+      '<dl class="stats">'+
+        '<div><dt>Attended so far</dt><dd>'+soFar+'</dd></div>'+
+        '<div><dt>Days left in school</dt><dd>'+pl(r.U,'day')+' ('+r.fg+' going, '+r.fl+' leave)</dd></div>'+
+        '<div><dt>Leaves you can afford<small>In total, from today</small></dt><dd>'+(r.reachable ? pl(r.canSkip,'day') : 'None, out of reach')+'</dd></div>'+
+        '<div><dt>Days you must attend<small>To hit your target</small></dt><dd>'+(r.reachable ? r.mustAttend+' of '+r.U : 'Out of reach')+'</dd></div>'+
+        '<div><dt>If you skip every remaining day</dt><dd>'+(r.skipAll===null ? '\u2013' : r.skipAll.toFixed(1)+'%')+'</dd></div>'+
+      '</dl>';
+    var rows = monthRows();
+    if (rows.length){
+      html += '<h3>Month by month</h3><ul class="months">';
+      rows.forEach(function(m){
+        var cls = m.pct >= r.t - 1e-9 ? '' : ' low';
+        html += '<li class="mrow"><span class="ml">'+m.label+'</span>'+
+          '<span class="mb"><i class="mf'+cls+'" style="width:'+Math.min(100,m.pct)+'%"></i><i class="mg" style="left:calc('+r.t+'% - 1px)"></i></span>'+
+          '<span class="mv">'+m.pct.toFixed(1)+'%<small>'+m.pr+' of '+m.open+(m.current?' so far':'')+'</small></span></li>';
+      });
+      html += '</ul>';
+    }
+    box.innerHTML = html;
+  }
+
+  /* ---------- history, painting ---------- */
+  var hist = [];
+  function setMark(k, b){
+    if (b === defaultOf(k)) delete state.marks[k]; else state.marks[k] = b;
+  }
+  function commit(fn){
+    var before = JSON.stringify(state.marks);
+    fn();
+    if (JSON.stringify(state.marks) === before) return;
+    hist.push(before);
+    if (hist.length > 60) hist.shift();
+    save(); refresh();
+  }
+  $('#undo').addEventListener('click', function(){
+    if (!hist.length) return;
+    state.marks = JSON.parse(hist.pop());
+    save(); refresh();
+  });
+
+  var brush = 'leave', rangeMode = false, rangeStart = null;
+  document.querySelectorAll('.brush').forEach(function(b){
+    b.addEventListener('click', function(){
+      brush = b.dataset.b;
+      document.querySelectorAll('.brush').forEach(function(x){
+        x.setAttribute('aria-pressed', x===b ? 'true' : 'false');
+      });
+    });
+  });
+  $('#range').addEventListener('click', function(){
+    rangeMode = !rangeMode; rangeStart = null;
+    $('#range').setAttribute('aria-pressed', rangeMode ? 'true' : 'false');
+    renderCal();
+  });
+
+  function paintRange(a, z){
+    var d=parse(a), end=parse(z), single = (a===z), n=0;
+    while (d<=end && n++<800){
+      var k=iso(d);
+      if (k>=state.from && k<=state.until && (single || d.getDay()!==0)) setMark(k, brush);
+      d.setDate(d.getDate()+1);
+    }
+  }
+  function focusDay(k){
+    var el = $('#grid [data-k="'+k+'"]');
+    if (el && el.focus) el.focus({preventScroll:true});
+  }
+
+  /* ---------- calendar ---------- */
+  var cy = today.getFullYear(), cm = today.getMonth();
+  function bounds(){
+    var f=parse(state.from), u=parse(state.until);
+    var lo=f.getFullYear()*12+f.getMonth(), hi=u.getFullYear()*12+u.getMonth();
+    var c=Math.max(lo, Math.min(hi, cy*12+cm));
+    cy=Math.floor(c/12); cm=c%12;
+    return { lo:lo, hi:hi, c:c };
+  }
+  $('#prev').addEventListener('click', function(){ cm--; if (cm<0){ cm=11; cy--; } renderCal(); });
+  $('#next').addEventListener('click', function(){ cm++; if (cm>11){ cm=0; cy++; } renderCal(); });
+
+  function renderCal(){
+    var grid = $('#grid');
+    $('#undo').disabled = hist.length === 0;
+    if (!datesOk()){
+      grid.innerHTML = '';
+      $('#monthname').textContent = 'Calendar';
+      $('#prev').disabled = true; $('#next').disabled = true;
+      $('#calmsg').textContent = 'Set valid calendar dates in Setup first.';
+      $('#hint').textContent = '';
+      return;
+    }
+    $('#calmsg').textContent = '';
+    $('#hint').textContent = rangeMode
+      ? (rangeStart ? 'Now tap the last day of the range. Sundays are skipped.' : 'Tap the first day of the range.')
+      : 'Pick a mark, then tap days. Solid tick means went, hollow circle means planned. Sundays start as no school.';
+    var b = bounds();
+    $('#monthname').textContent = new Date(cy,cm,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'});
+    $('#prev').disabled = b.c <= b.lo;
+    $('#next').disabled = b.c >= b.hi;
+    var lead = (new Date(cy,cm,1).getDay()+6)%7;
+    var days = new Date(cy,cm+1,0).getDate();
+    var html = '';
+    for (var i=0;i<lead;i++) html += '<span></span>';
+    for (var day=1; day<=days; day++){
+      var d = new Date(cy,cm,day), k = iso(d);
+      var inRange = k>=state.from && k<=state.until;
+      var s = statusOf(d);
+      var planned = (s==='go' && k>todayISO);
+      var cls = 'day st-'+s+(planned?' plan':'')+(inRange?'':' out')+(k===todayISO?' today':'')+(k===rangeStart?' rstart':'');
+      html += '<button type="button" class="'+cls+'" data-k="'+k+'"'+(inRange?'':' disabled')+
+              ' aria-label="'+d.toLocaleDateString('en-IN',{day:'numeric',month:'long'})+', '+LABEL[s]+(planned?' (planned)':'')+'">'+
+              '<span class="n">'+day+'</span><span class="m">'+(planned?'\u25CB':MARK[s])+'</span></button>';
+    }
+    grid.innerHTML = html;
+  }
+
+  $('#grid').addEventListener('click', function(e){
+    var b = e.target.closest('.day');
+    if (!b || b.disabled) return;
+    var k = b.dataset.k;
+    if (rangeMode){
+      if (!rangeStart){ rangeStart = k; renderCal(); focusDay(k); return; }
+      var a = rangeStart < k ? rangeStart : k, z = rangeStart < k ? k : rangeStart;
+      rangeStart = null;
+      commit(function(){ paintRange(a, z); });
+      renderCal(); focusDay(k);
+      return;
+    }
+    commit(function(){ setMark(k, brush); });
+    focusDay(k);
+  });
+
+  function refresh(){ renderCal(); renderResult(); renderLive(); }
+
+  /* ---------- setup ---------- */
+  function fill(){
+    ['target','adjH','adjA','from','until'].forEach(function(id){
+      var v = state[id];
+      $('#'+id).value = (v===null || v===undefined || (typeof v==='number' && isNaN(v))) ? '' : v;
+    });
+  }
+  function bind(id, conv){
+    $('#'+id).addEventListener('input', function(){
+      state[id] = conv($('#'+id).value);
+      save(); afterEdit();
+    });
+  }
+  function afterEdit(){
+    $('#setupmsg').textContent = problem();
+    refresh();
+  }
+  bind('target', function(v){ return v==='' ? NaN : Number(v); });
+  bind('adjH', function(v){ return v==='' ? 0 : Number(v); });
+  bind('adjA', function(v){ return v==='' ? 0 : Number(v); });
+  bind('from', function(v){ return v; });
+  bind('until', function(v){ return v; });
+
+  var armed = null, clearBtn = $('#clear');
+  clearBtn.addEventListener('click', function(){
+    if (armed){
+      clearTimeout(armed); armed = null;
+      commit(function(){ state.marks = {}; });
+      clearBtn.textContent = 'Marks cleared';
+      setTimeout(function(){ clearBtn.textContent = 'Clear calendar marks'; }, 1500);
+      return;
+    }
+    clearBtn.textContent = 'Tap again to clear all marks';
+    armed = setTimeout(function(){ armed = null; clearBtn.textContent = 'Clear calendar marks'; }, 3000);
+  });
+
+  /* ---------- backup ---------- */
+  function bkMsg(text, good){
+    var el = $('#bkmsg');
+    el.textContent = text;
+    el.className = 'msg' + (good ? ' okmsg' : '');
+  }
+  function backupText(){
+    return JSON.stringify({ v:2, target:state.target, adjH:state.adjH, adjA:state.adjA, from:state.from, until:state.until, marks:state.marks });
+  }
+  $('#bkcopy').addEventListener('click', function(){
+    var box = $('#bk'), text = backupText();
+    box.value = text;
+    box.focus(); box.select();
+    var done = function(){ bkMsg('Backup copied. Paste it somewhere safe.', true); };
+    var fallback = function(){
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch(e) {}
+      if (ok) done(); else bkMsg('Select the text above and copy it.', false);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else fallback();
+  });
+  $('#bkimp').addEventListener('click', function(){
+    var data;
+    try { data = JSON.parse($('#bk').value.trim()); } catch(e) { data = null; }
+    var dateRe = /^\d{4}-\d{2}-\d{2}$/;
+    var valid = data && typeof data === 'object' && data.marks && typeof data.marks === 'object' &&
+      dateRe.test(data.from||'') && dateRe.test(data.until||'') &&
+      isFinite(+data.target) && Number.isInteger(+data.adjH) && Number.isInteger(+data.adjA) &&
+      Object.keys(data.marks).every(function(k){ return dateRe.test(k) && STATUSES.indexOf(data.marks[k]) >= 0; });
+    if (!valid){ bkMsg('That isn\u2019t a valid backup. Paste the full text you copied.', false); return; }
+    state.target = +data.target; state.adjH = +data.adjH; state.adjA = +data.adjA;
+    state.from = data.from; state.until = data.until; state.marks = data.marks;
+    hist = []; save(); fill(); afterEdit();
+    bkMsg('Backup imported.', true);
+  });
+
+  /* ---------- start ---------- */
+  applyTheme();
+  fill();
+  afterEdit();
+})();
+</script>
+</body>
+</html>
